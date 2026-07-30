@@ -1,0 +1,226 @@
+/* ==========================================================================
+   Tokens, fonts and element defaults
+   ========================================================================== */
+
+@font-face {
+  font-family: "Inter";
+  src: url("../fonts/inter-latin-var.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215,
+    U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Manrope";
+  src: url("../fonts/manrope-latin-var.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215,
+    U+FEFF, U+FFFD;
+}
+
+:root {
+  --text: #111;
+  --muted: #6d6a64;
+  --line: rgba(17, 17, 17, 0.18);
+
+  --side: 150px;
+  --header-h: 0px;
+
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: "Manrope", "Inter", system-ui, sans-serif;
+
+  --ink-100: rgba(255, 255, 255, 0.9);
+  --ink-80: rgba(255, 255, 255, 0.78);
+  --ink-60: rgba(255, 255, 255, 0.62);
+  --edge: rgba(255, 255, 255, 0.24);
+
+  --ease-out: cubic-bezier(0.2, 0.75, 0.2, 1);
+
+  /* Frosted panels are switched off on touch hardware — see 02-backdrop.css. */
+  --panel-blur: blur(14px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  overscroll-behavior-x: none;
+  /* Anchors land below the fixed mobile header instead of underneath it. */
+  scroll-padding-top: calc(var(--header-h) + 12px);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--sans);
+  font-synthesis-weight: none;
+  overflow-x: hidden;
+  /* Fallback behind the .backdrop layer: without it a slow first paint shows
+     white before the gradient arrives. */
+  background: #2b7a58;
+  /* Keeps the film layer's blend confined to the page instead of the canvas. */
+  isolation: isolate;
+}
+
+/* Scroll lock for the lightbox. `position: fixed` rather than
+   `overflow: hidden`, which does not hold on iOS Safari. */
+body.is-locked {
+  position: fixed;
+  inset: 0 0 auto 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+img,
+picture,
+svg,
+iframe {
+  display: block;
+  max-width: 100%;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 500;
+  letter-spacing: -0.055em;
+}
+
+h1 {
+  font-size: clamp(74px, 12vw, 190px);
+  line-height: 0.79;
+}
+
+h2 {
+  font-size: clamp(56px, 8vw, 125px);
+  line-height: 0.85;
+}
+
+.eyebrow {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.small-label {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.description {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  max-width: 45ch;
+}
+
+.tags,
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chips {
+  gap: 10px;
+}
+
+.tag,
+.chip {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 10px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.responsibilities {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.responsibilities li::before {
+  content: "— ";
+  color: var(--muted);
+}
+
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--text);
+  background: transparent;
+  cursor: pointer;
+  font-size: 10px;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  transition: background-color 0.25s, color 0.25s;
+}
+
+.link-button:hover {
+  background: var(--text);
+  color: #eef0e5;
+}
+
+.skip-link {
+  position: fixed;
+  left: 18px;
+  top: 18px;
+  z-index: 3000;
+  padding: 11px 15px;
+  background: #0a0a0a;
+  color: #fff;
+  font: 600 12px/1 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: translateY(-160%);
+  transition: transform 0.2s ease;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+button:focus-visible,
+a:focus-visible {
+  border-radius: 3px;
+}

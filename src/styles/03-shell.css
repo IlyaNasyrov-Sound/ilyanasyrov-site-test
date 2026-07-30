@@ -1,0 +1,283 @@
+/* ==========================================================================
+   Page shell: side navigation, sections, mobile header
+   ========================================================================== */
+
+main {
+  position: relative;
+  z-index: 2;
+  margin-left: var(--side);
+}
+
+.section {
+  min-height: 100vh;
+  /* svh is the *small* viewport height: it does not change when the mobile
+     URL bar hides, so sections never resize mid-scroll. */
+  min-height: 100svh;
+  padding: 48px 5vw 42px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* ------------------------------------------------- desktop side rail ----- */
+
+.side-nav {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  width: var(--side);
+  padding: 28px 26px 34px;
+  border-right: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(4, 48, 35, 0.94);
+  backdrop-filter: var(--panel-frost);
+  color: #fff;
+}
+
+.brand-mini {
+  flex: 0 0 auto;
+  color: rgba(255, 255, 255, 0.72);
+  font: 600 18px/1 var(--display);
+  letter-spacing: 0.08em;
+  transition: color 0.25s;
+}
+
+.brand-mini:hover {
+  color: #fff;
+}
+
+.side-nav__scroller {
+  min-width: 0;
+}
+
+.side-nav__links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 13px;
+  white-space: nowrap;
+}
+
+.nav-link {
+  position: relative;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transition: color 0.25s, transform 0.25s;
+}
+
+.nav-link::before {
+  content: "";
+  position: absolute;
+  left: -26px;
+  top: 50%;
+  width: 0;
+  height: 1px;
+  background: #fff;
+  transition: width 0.25s;
+}
+
+.nav-link:hover,
+.nav-link.is-active {
+  color: #fff;
+  transform: translateX(7px);
+}
+
+.nav-link.is-active::before {
+  width: 18px;
+}
+
+/* ------------------------------------------------------ mobile header ---- */
+/*
+   The rail becomes a fixed tab bar. Two things make it behave:
+
+   1. `min-width: 0` on the scroller. Without it the flex item refuses to
+      shrink below its content width, so the link strip overflowed the bar and
+      slid underneath the brand mark.
+   2. The brand is a fixed-width flex item with its own divider, so the two
+      never share space.
+*/
+
+@media (max-width: 900px) {
+  :root {
+    --side: 0px;
+    --header-h: 56px;
+  }
+
+  main {
+    margin-left: 0;
+    padding-top: calc(var(--header-h) + env(safe-area-inset-top));
+  }
+
+  .side-nav {
+    inset: 0 0 auto 0;
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0;
+    width: 100%;
+    height: calc(var(--header-h) + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0
+      max(10px, env(safe-area-inset-left));
+    border-right: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(4, 48, 35, 0.97);
+  }
+
+  .brand-mini {
+    display: grid;
+    place-items: center;
+    align-self: center;
+    height: 40px;
+    padding-right: 12px;
+    margin-right: 12px;
+    border-right: 1px solid rgba(255, 255, 255, 0.18);
+    font-size: 17px;
+  }
+
+  .side-nav__scroller {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    /* Fades the strip at both ends so it reads as scrollable. */
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 20px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 20px), transparent 100%);
+  }
+
+  .side-nav__scroller::-webkit-scrollbar {
+    display: none;
+  }
+
+  .side-nav__links {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 0;
+    height: 100%;
+    padding-inline: 12px;
+    width: max-content;
+  }
+
+  .nav-link {
+    display: grid;
+    place-items: center;
+    /* A comfortable target on a phone, not a 9px sliver. */
+    min-width: 44px;
+    padding: 0 12px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    scroll-snap-align: center;
+  }
+
+  .nav-link:hover,
+  .nav-link.is-active {
+    transform: none;
+  }
+
+  /* Horizontal active marker replaces the rail's left dash. */
+  .nav-link::before {
+    left: 12px;
+    right: 12px;
+    top: auto;
+    bottom: 11px;
+    width: auto;
+    transform: scaleX(0);
+    transform-origin: center;
+    transition: transform 0.25s var(--ease-out);
+  }
+
+  .nav-link.is-active::before {
+    width: auto;
+    transform: scaleX(1);
+  }
+}
+
+@media (max-width: 900px) {
+  .section {
+    padding: 34px 18px;
+    /* The fixed header eats viewport height; sections should not overflow it. */
+    min-height: calc(100svh - var(--header-h));
+  }
+}
+
+@media (max-width: 620px) {
+  .section {
+    padding-left: 22px;
+    padding-right: 22px;
+  }
+}
+
+/* ------------------------------------------------------- section dots --- */
+/*
+   Tick marks down the right edge, mobile only. The active section's mark grows
+   and brightens. Desktop already has the rail, so these stay hidden there.
+*/
+
+.section-dots {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .section-dots {
+    position: fixed;
+    right: max(6px, env(safe-area-inset-right));
+    /* Above centre: dead centre put the strip straight through the contact
+       rows, whose values are right-aligned to the same edge. */
+    top: 40%;
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    transform: translateY(-50%);
+    /* Only the marks themselves take taps; the gaps let the page through. */
+    pointer-events: none;
+  }
+
+  .section-dot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    height: 26px;
+    padding-right: 7px;
+    padding-left: 20px;
+    pointer-events: auto;
+  }
+
+  .section-dot span {
+    display: block;
+    width: 10px;
+    height: 2px;
+    border-radius: 1px;
+    background: rgba(255, 255, 255, 0.42);
+    transition: width 0.28s var(--ease-out), background-color 0.28s ease;
+  }
+
+  .section-dot.is-active span {
+    width: 20px;
+    background: #fff;
+  }
+}
+
+/* Very narrow phones: shave the horizontal padding rather than the labels. */
+@media (max-width: 380px) {
+  :root {
+    --header-h: 52px;
+  }
+
+  .brand-mini {
+    padding-right: 10px;
+    margin-right: 10px;
+    font-size: 16px;
+  }
+
+  .nav-link {
+    padding: 0 10px;
+    font-size: 10px;
+  }
+}

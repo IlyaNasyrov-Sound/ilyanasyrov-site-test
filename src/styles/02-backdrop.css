@@ -1,0 +1,344 @@
+/* ==========================================================================
+   Page backdrop: gradient, drifting light and film grain
+
+   Everything decorative lives inside ONE fixed, isolated container. That
+   matters more than it looks:
+
+   * `position: fixed` replaces `background-attachment: fixed`, which forced a
+     full-viewport gradient repaint on every scroll frame.
+   * `isolation: isolate` confines the blend modes to this container. A
+     top-level `mix-blend-mode` makes the compositor read back everything
+     painted beneath it across the whole page, on every frame it changes.
+   * The glows use wide gradient stops instead of `filter: blur(44px)`. A 44px
+     blur over a layer larger than the viewport is a per-frame GPU pass; soft
+     colour stops cost nothing and are indistinguishable here.
+   * The grain is a pre-baked 96x96 tile (see tools/make-grain.mjs) rather than
+     an inline SVG <feTurbulence> stretched across 2.4x the viewport.
+
+   Net effect: the whole backdrop composites once and is then free to scroll.
+   ========================================================================== */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  isolation: isolate;
+  contain: layout paint style;
+  background: linear-gradient(
+    180deg,
+    #89aa9a 0%,
+    #6f9f80 14%,
+    #3d8764 34%,
+    #1f6d4e 54%,
+    #10543e 72%,
+    #073c2d 88%,
+    #052b22 100%
+  );
+}
+
+.backdrop__glow {
+  position: absolute;
+  inset: -18%;
+  display: block;
+}
+
+.backdrop__glow--warm {
+  mix-blend-mode: screen;
+  opacity: 0.92;
+  background:
+    radial-gradient(
+      ellipse 46% 30% at 14% 20%,
+      rgba(255, 249, 220, 0.88) 0%,
+      rgba(255, 249, 220, 0.5) 30%,
+      rgba(255, 249, 220, 0.11) 58%,
+      transparent 78%
+    ),
+    radial-gradient(
+      ellipse 32% 24% at 74% 18%,
+      rgba(189, 224, 154, 0.68) 0%,
+      rgba(189, 224, 154, 0.31) 38%,
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 38% 26% at 52% 48%,
+      rgba(236, 239, 199, 0.45) 0%,
+      rgba(236, 239, 199, 0.17) 46%,
+      transparent 82%
+    );
+}
+
+.backdrop__glow--cool {
+  mix-blend-mode: soft-light;
+  opacity: 0.86;
+  background:
+    radial-gradient(
+      ellipse 40% 28% at 78% 42%,
+      rgba(101, 196, 116, 0.32) 0%,
+      rgba(101, 196, 116, 0.11) 46%,
+      transparent 80%
+    ),
+    radial-gradient(
+      ellipse 34% 28% at 30% 70%,
+      rgba(240, 228, 190, 0.28) 0%,
+      rgba(240, 228, 190, 0.09) 42%,
+      transparent 78%
+    ),
+    radial-gradient(
+      ellipse 48% 34% at 58% 88%,
+      rgba(5, 42, 29, 0.55) 0%,
+      rgba(5, 42, 29, 0.17) 48%,
+      transparent 82%
+    );
+}
+
+/* Vignette and the faint edge tint, folded into one normal-blend layer.
+   Previously three separate full-screen `mix-blend-mode` elements. */
+.backdrop__veil {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(103, 32, 42, 0.022),
+      transparent 21%,
+      transparent 78%,
+      rgba(28, 64, 74, 0.024)
+    ),
+    radial-gradient(ellipse 118% 100% at 50% 50%, transparent 52%, rgba(20, 14, 22, 0.17) 100%);
+}
+
+/*
+   Dither.
+
+   These gradients ramp across the whole viewport with very little contrast, so
+   consecutive 8-bit steps land far apart on screen and read as bands. No amount
+   of extra colour stops fixes that — the quantisation happens in the output
+   buffer, not the interpolation.
+
+   The standard remedy is to add sub-step noise so the eye averages across the
+   boundary instead of seeing a hard edge. It reuses the grain tile that is
+   already downloaded, sits inside the isolated backdrop container, and is
+   static, so it composites once and then costs nothing to scroll.
+
+   `overlay` against a mid-grey tile is neutral: it nudges values up and down
+   around the original colour rather than shifting the hue.
+*/
+.backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  /* A separate tile from the film grain: full depth and a much wider spread.
+     Untreated, this gradient bands in 8px steps.
+
+     The tile's sigma of 46 was measured. The opacity that went with it was not,
+     and at 0.2 it put 26 levels of peak-to-peak noise on screen — seventeen
+     times the film grain above it, which is why the page read as one sharp
+     static overlay and the grain underneath was invisible. Dither only has to
+     clear one quantisation step: 0.02 puts sigma at 0.65 of a level, which
+     takes the 8px contours to 1.6px (simulated over the same ramp). Past that
+     it stops buying anything and starts being seen. */
+  background: url("../images/dither.png") repeat;
+  background-size: 96px 96px;
+  mix-blend-mode: overlay;
+  opacity: 0.02;
+}
+
+/*
+   The dither tile must land on device pixels 1:1 — and ONLY the dither.
+
+   At the default 96px it is a 96px source stretched across 96 *CSS* pixels,
+   which on a 2x screen is 192 device pixels: every noise pixel becomes a 2x2
+   block, blurred by the upscale. That halves the spatial frequency and is
+   exactly what stops a dither from working. Scaling the CSS size with the pixel
+   ratio keeps one source pixel per device pixel, where the noise disappears to
+   the eye and does its job silently.
+
+   The film grain above deliberately does NOT do this. Its whole purpose is to
+   be seen, so it stays measured in CSS pixels: the clumps then have the same
+   apparent size on a phone as on a desktop. Mapping it 1:1 too would shrink the
+   texture to single device pixels and the film look would vanish on exactly the
+   high-density screens most people are holding.
+*/
+@media (min-resolution: 2dppx) {
+  .backdrop::after {
+    background-size: 48px 48px;
+  }
+}
+
+@media (min-resolution: 3dppx) {
+  .backdrop::after {
+    background-size: 32px 32px;
+  }
+}
+
+/* ==========================================================================
+   Film grain.
+
+   v30's version, restored verbatim first, was a fractal-noise SVG stretched
+   over a layer 240% of the viewport inside an `opacity: .30` wrapper. This is
+   the same effect built from what actually makes grain look like grain:
+
+   1. BAND-LIMITED STRUCTURE. Silver clumps come in one size, so the spectrum
+      has a hump — no energy above the clump size, and none below it either.
+      Fractal noise has energy rising all the way down, and that low-frequency
+      tail is what reads as blotches. The tile is baked as a band-pass instead
+      (tools/make-grain.mjs); measured, 85 / 54 / 22 / 7 percent of its
+      amplitude survives a 2 / 4 / 8 / 16px average.
+
+   2. DENSITY DEPENDENCE. On film, grain is loudest in the midtones and falls
+      away in the toe and the shoulder — it is a fluctuation *in* density, so
+      where there is no density there is nothing to fluctuate. That is exactly
+      what soft-light does, which is why the wrapper opacity is gone: it used
+      to isolate this layer and leave the blend inert. Measured peak-to-peak
+      down the backdrop: 2.6 levels in the midtones, 1.9 at the dark bottom,
+      2.2 in the pale top.
+
+   3. 24 FRAMES A SECOND. Grain is re-drawn once per photogram and nowhere
+      else. Five keyframe intervals x steps(2) is ten positions a cycle, so
+      0.42s puts it on 23.8 — cinema, near enough.
+
+   The old comment block from the v30 restore, kept because both traps are
+   easy to fall into again:
+   ========================================================================== */
+
+/* ==========================================================================
+   Notes from the verbatim v30 restore (archive/ilya-portfolio-v30.zip).
+
+   The pre-baked-tile version that replaced it was cheaper and did not look
+   like the original, for reasons that only show up when the two run side by
+   side (measured on both):
+
+   * SCALE. The turbulence SVG has a viewBox and no intrinsic size, so it is
+     not tiled — it is stretched to fill a layer 240% of the viewport. The 260
+     unit field lands on ~1580px, which makes the grain clumps about 7px
+     across. The replacement tiled a 192px source every 96px, i.e. clumps of
+     1-2px. Fine noise stepping 46 times a second is below what the eye
+     resolves and averages to a flat wash; 7px clumps at the same rate read as
+     the boil the effect is named after.
+
+   * ISOLATION. `opacity: .30` on this container makes it an isolated group,
+     so the children's soft-light has no backdrop and paints as plain
+     source-over grey noise. That is what the original actually did — the
+     blend mode was, in effect, inert. Collapsing the two opacities into one
+     value on the child removed the group and let soft-light apply for real,
+     and against a near-neutral grey source soft-light is close to a no-op.
+
+   * TWO LAYERS, not one: coarse grain plus a finer, faster one on ::before.
+     A band-pass tile covers both in a single layer, so that is gone.
+   ========================================================================== */
+.film {
+  position: fixed;
+  inset: 0;
+  /* Sits between the backdrop and <main> (z-index 2): the grain textures the
+     background, never the cards. */
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  /*
+     No `opacity`, no `isolation`, no `contain` — any of the three makes this an
+     isolated group, the grain's soft-light loses its backdrop, and point 2
+     above quietly stops working. `body` carries `isolation: isolate`, which is
+     what keeps the blend inside the page rather than reaching the canvas.
+  */
+}
+
+.film__grain {
+  position: absolute;
+  /* Oversized so the drift never exposes an edge. The keyframes below reach 4%,
+     so 6% is the margin plus a little. */
+  inset: -6%;
+  display: block;
+  /* Set from the measurement in point 2 above, not by eye. */
+  opacity: 0.035;
+  mix-blend-mode: soft-light;
+  background: url("../images/grain.png") repeat;
+  /* A 256px source drawn at 128: one source pixel per device pixel on a 2x
+     screen, and the clumps keep the same apparent size everywhere because this
+     is measured in CSS pixels. Mapping it 1:1 to device pixels instead — which
+     is right for the dither above, and wrong here — would halve the clump size
+     on the high-density screens most people are holding. */
+  background-size: 128px 128px;
+  animation: grain-drift 0.42s steps(2, end) infinite;
+}
+
+/* The original's offsets, unchanged. */
+@keyframes grain-drift {
+  0% { transform: translate3d(-2%, -3%, 0); }
+  20% { transform: translate3d(3%, 1%, 0); }
+  40% { transform: translate3d(-1%, 4%, 0); }
+  60% { transform: translate3d(4%, -2%, 0); }
+  80% { transform: translate3d(-3%, 2%, 0); }
+  100% { transform: translate3d(1%, -4%, 0); }
+}
+
+@keyframes light-drift-warm {
+  0% { transform: translate3d(-3%, -2%, 0) scale(1.02); opacity: 0.86; }
+  35% { transform: translate3d(4%, 1%, 0) scale(1.08); opacity: 0.98; }
+  70% { transform: translate3d(-1%, 5%, 0) scale(1.04); opacity: 0.9; }
+  100% { transform: translate3d(5%, -1%, 0) scale(1.1); opacity: 0.94; }
+}
+
+@keyframes light-drift-cool {
+  0% { transform: translate3d(4%, -2%, 0) scale(1.05); opacity: 0.76; }
+  45% { transform: translate3d(-3%, 3%, 0) scale(1.12); opacity: 0.94; }
+  100% { transform: translate3d(2%, 6%, 0) scale(1.07); opacity: 0.82; }
+}
+
+/*
+   Portrait screens are much taller relative to their width, which drags the
+   dark pool up onto the hero's role line and kills its contrast. On mobile the
+   light pool moves down behind that text and the dark one is pushed past the
+   bottom edge.
+*/
+@media (max-width: 900px) {
+  .backdrop__glow--cool {
+    background:
+      radial-gradient(
+        ellipse 52% 22% at 78% 38%,
+        rgba(101, 196, 116, 0.3) 0%,
+        rgba(101, 196, 116, 0.1) 46%,
+        transparent 80%
+      ),
+      radial-gradient(
+        ellipse 64% 24% at 36% 86%,
+        rgba(240, 228, 190, 0.34) 0%,
+        rgba(240, 228, 190, 0.12) 44%,
+        transparent 78%
+      ),
+      radial-gradient(
+        ellipse 72% 28% at 58% 110%,
+        rgba(5, 42, 29, 0.5) 0%,
+        rgba(5, 42, 29, 0.14) 48%,
+        transparent 82%
+      );
+  }
+}
+
+/* The slow light drift is a desktop nicety — a 24s ease over a layer larger
+   than the viewport is invisible on a phone held for a few seconds, so it only
+   runs where there is hardware to spare. The grain above animates everywhere;
+   its shimmer is the point of the effect. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .backdrop__glow--warm {
+    animation: light-drift-warm 18s ease-in-out infinite alternate;
+  }
+
+  .backdrop__glow--cool {
+    animation: light-drift-cool 24s ease-in-out infinite alternate;
+  }
+}
+
+/* Frosted panels are a per-element backdrop read-back. On phones that is the
+   single most expensive thing on the page, so touch devices get slightly more
+   opaque panels instead — see the --panel-* tokens used across components. */
+:root {
+  --panel-frost: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root {
+    --panel-frost: var(--panel-blur);
+  }
+}

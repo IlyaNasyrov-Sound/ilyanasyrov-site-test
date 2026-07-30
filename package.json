@@ -1,0 +1,17 @@
+{
+  "name": "ilyanasyrov-portfolio",
+  "version": "31.0.0",
+  "private": true,
+  "description": "Portfolio site for Ilya Nasyrov — Lead Sound Designer & Composer",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node tools/build.mjs && node --test tools/build.test.mjs",
+    "images": "node tools/optimize-images.mjs && node tools/make-grain.mjs",
+    "serve": "node tools/serve.mjs",
+    "dev": "node tools/build.mjs && node tools/serve.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

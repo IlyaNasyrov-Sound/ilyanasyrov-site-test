@@ -1,0 +1,272 @@
+/* ==========================================================================
+   Carousels
+
+   The old implementation drove the track with `transform: translate3d()` from
+   a permanent requestAnimationFrame loop, and reimplemented touch physics in
+   JavaScript: axis-lock heuristics, velocity smoothing, `preventDefault()` on
+   pointermove, manual snapping. That is what fought the page scroll.
+
+   This is a native overflow scroller with CSS scroll snapping. Dragging,
+   flinging and snapping are handled by the compositor, so a gesture never
+   touches the main thread and a vertical swipe can never be swallowed by the
+   carousel. JavaScript only nudges `scrollLeft` for autoplay and arrows.
+   ========================================================================== */
+
+.carousel-section {
+  min-height: auto;
+  padding: 62px 0 76px 5vw;
+  overflow: hidden;
+}
+
+.section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 28px;
+  margin: 0 5vw 34px 0;
+}
+
+.carousel-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.25s;
+}
+
+.arrow svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.arrow:hover {
+  background: rgba(17, 17, 17, 0.07);
+}
+
+.carousel-count {
+  min-width: 54px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 561px) {
+  .carousel-section .section-heading {
+    position: relative;
+    min-height: clamp(112px, 10vw, 160px);
+  }
+
+  .carousel-section .carousel-controls {
+    position: absolute;
+    left: 50%;
+    bottom: 2px;
+    z-index: 4;
+    justify-content: center;
+    transform: translateX(-50%);
+  }
+}
+
+/* ----------------------------------------------------------- viewport --- */
+
+/*
+   Default (touch / narrow): a native scroll-snap container. No transform, no
+   animation, no JavaScript in the gesture path — the platform's own scroller.
+*/
+.viewport {
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-inline: 6vw;
+  scroll-snap-type: x mandatory;
+  /* `scroll-behavior: smooth` is inherited from <html>; the arrows opt into it
+     explicitly per call, so programmatic positioning stays instant. */
+  scroll-behavior: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-user-select: none;
+  user-select: none;
+  /* The browser owns vertical panning. Nothing here can swallow a page scroll. */
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+.viewport::-webkit-scrollbar {
+  display: none;
+}
+
+.carousel-rail,
+.carousel-track {
+  display: flex;
+  min-width: min-content;
+}
+
+.carousel-track {
+  gap: 22px;
+}
+
+.slide {
+  flex: 0 0 clamp(560px, 62vw, 940px);
+  scroll-snap-align: center;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.1);
+  contain: layout paint;
+  isolation: isolate;
+}
+
+/*
+   Marquee mode (fine pointer, >=761px, motion allowed). The class is set by
+   script only when it takes over, so without JavaScript the carousel stays a
+   perfectly usable native scroller.
+*/
+.viewport.is-marquee {
+  overflow: hidden;
+  scroll-snap-type: none;
+  cursor: grab;
+}
+
+.viewport.is-marquee.is-dragging {
+  cursor: grabbing;
+}
+
+.viewport.is-marquee .carousel-rail {
+  /* Transition values are set from script so easing and duration are identical
+     on every engine, rather than deferring to each browser's smooth scroll. */
+  transition-property: transform;
+  transition-duration: 0s;
+  will-change: transform;
+}
+
+.viewport.is-marquee .carousel-track {
+  /* The drift itself is a Web Animations API transform animation, which the
+     compositor runs off the main thread. */
+  will-change: transform;
+}
+
+.slide:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
+
+/* Cloned slides exist only to make the loop seamless. */
+.slide.is-clone {
+  /* `inert` is set in markup too; this keeps them out of find-in-page as well. */
+  user-select: none;
+}
+
+/* ---------------------------------------------------- desktop accents --- */
+
+@media (hover: hover) and (pointer: fine) and (min-width: 761px) {
+  .carousel .slide {
+    transition: filter 0.48s ease, opacity 0.48s ease, transform 0.55s var(--ease-out),
+      box-shadow 0.55s ease;
+    transform-origin: center center;
+  }
+
+  .carousel.is-paused .slide {
+    opacity: 0.74;
+  }
+
+  .carousel.is-hovering .slide {
+    filter: blur(1.7px) saturate(0.72);
+    opacity: 0.54;
+    transform: scale(0.965);
+  }
+
+  .carousel.is-hovering .slide.is-hovered {
+    filter: none;
+    opacity: 1;
+    transform: scale(1.028);
+    box-shadow: 0 28px 70px rgba(29, 22, 17, 0.18);
+    z-index: 4;
+  }
+
+  /* Once the visitor engages with a carousel every card is crisp and open. */
+  .carousel.is-engaged .slide,
+  .carousel.is-engaged .slide.is-hovered,
+  .carousel.is-dragging .slide {
+    filter: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Blur and scale on nine large cards is a heavy paint; skip it entirely
+     while the rail is animating so a move never competes with it. */
+  .carousel-rail.is-animating .slide {
+    filter: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+@media (max-width: 900px) {
+  .carousel-section {
+    padding: 42px 0 55px 18px;
+  }
+
+  .section-heading {
+    margin-right: 18px;
+  }
+
+  .slide {
+    flex-basis: min(86vw, 760px);
+  }
+}
+
+@media (max-width: 760px) {
+  .viewport {
+    padding-inline: 6vw;
+  }
+
+  /* Every card type is listed explicitly. `.slide` alone loses to the
+     single-class `.embed-card` rule later in the cascade, which left the
+     flex-basis disagreeing with the rendered width. */
+  .slide,
+  .embed-card,
+  .music-embed-card,
+  .music-embed-card.has-spotify,
+  #projects-carousel .project-card {
+    flex: 0 0 88vw;
+    width: 88vw;
+    max-width: 88vw;
+  }
+}
+
+@media (max-width: 620px) {
+  .carousel-section {
+    padding-left: 0;
+  }
+
+  .section-heading {
+    margin-left: 22px;
+    margin-right: 22px;
+  }
+}
+
+@media (max-width: 560px) {
+  .section-heading {
+    display: block;
+  }
+
+  .carousel-section .carousel-controls {
+    justify-content: center;
+    width: 100%;
+    margin-top: 18px;
+  }
+}
